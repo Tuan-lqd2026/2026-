@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ thống Quản trị Giáo viên &amp; Bán trú THCS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: { 50: '#fef2f2', 100: '#fee2e2', 600: '#dc2626', 700: '#b91c1c', 800: '#991b1b' },
+            gold: { 50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+    .flat-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; }
+    .row-kdk { background-color: #f1f5f9 !important; color: #64748b; }
+    .print-header, .print-footer { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; font-size: 11px; }
+      .flat-card { border: none !important; }
+      table { width: 100%; border-collapse: collapse !important; }
+      th, td { border: 1px solid #475569 !important; padding: 5px 6px !important; }
+      .print-header { display: block !important; }
+      .print-footer { display: flex !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST -->
+  <div id="toast" class="no-print fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-lg border border-slate-800 bg-slate-900 px-4 py-3 text-sm font-medium text-white"></div>
+
+  <!-- LOCK BANNER -->
+  <div id="lockBanner" class="no-print hidden bg-amber-600 px-4 py-2 text-center text-xs font-bold text-white"></div>
+
+  <!-- MÀN HÌNH ĐĂNG NHẬP -->
+  <div id="loginScreen" class="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+    <div class="flat-card w-full max-w-md p-6 space-y-5">
+      <div class="flex items-center gap-3 border-b border-slate-200 pb-4">
+        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-gold-400 font-extrabold text-lg">THCS</div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900">Đăng nhập Hệ thống Bán trú</h1>
+          <p class="text-xs text-slate-500">Quản trị • GVCN • GV trông bán trú (60 phòng)</p>
+        </div>
+      </div>
+      <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Tên đăng nhập</label>
+          <input id="loginUser" type="text" required value="admin" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu</label>
+          <input id="loginPass" type="password" required value="123456" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none" />
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-brand-700 py-2.5 text-sm font-bold text-white hover:bg-brand-800">Đăng nhập</button>
+      </form>
+      <div class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 space-y-1 border border-slate-200">
+        <p class="font-bold text-slate-800">Tài khoản mẫu:</p>
+        <p>• BGH / Quản trị: <code class="font-mono">admin</code> / <code class="font-mono">123456</code></p>
+        <p>• GVCN 6A1: <code class="font-mono">gvcn_6a1</code> / <code class="font-mono">123456</code></p>
+        <p>• GVBT Phòng 01: <code class="font-mono">gvbt_p01</code> / <code class="font-mono">123456</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER CHÍNH -->
+  <header id="appHeader" class="no-print sticky top-0 z-30 hidden border-b border-brand-800 bg-brand-700 text-white">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-lg border border-gold-400 bg-brand-800 text-gold-400 font-bold">BT</div>
+        <div>
+          <h1 class="text-sm font-bold sm:text-base">Hệ thống Quản trị Giáo viên &amp; Bán trú THCS</h1>
+          <p id="headerSubtitle" class="text-xs text-gold-100"></p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="globalSearch" type="text" oninput="handleGlobalSearch(this.value)" placeholder="Tìm HS, lớp, phòng, SĐT..."
+          class="w-44 sm:w-56 rounded-lg bg-white px-3 py-1.5 text-xs text-slate-900 focus:outline-none" />
+        <button id="undoBtn" onclick="performUndo()" disabled class="rounded-lg border border-gold-400 bg-brand-800 px-3 py-1.5 text-xs font-semibold text-gold-200 disabled:opacity-40">Undo (0)</button>
+        <button onclick="restoreOriginalData()" class="rounded-lg border border-white/30 bg-brand-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-900">Khôi phục gốc</button>
+        <button onclick="openChangePassModal()" class="rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-gold-400">Đổi MK</button>
+        <button onclick="logoutApp()" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Đăng xuất</button>
+      </div>
+    </div>
+
+    <div id="globalSearchResults" class="hidden mx-auto max-w-7xl px-4 pb-3"></div>
+
+    <nav class="border-t border-brand-800 bg-white text-slate-700">
+      <div id="navTabs" class="mx-auto flex max-w-7xl overflow-x-auto px-2 sm:px-4"></div>
+    </nav>
+  </header>
+
+  <!-- PRINT HEADER -->
+  <div class="print-header mb-4 text-black">
+    <div class="flex justify-between text-center text-xs">
+      <div class="w-5/12"><p class="uppercase">UBND ...</p><p class="font-bold uppercase">TRƯỜNG THCS ...</p></div>
+      <div class="w-7/12"><p class="font-bold uppercase">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p><p class="font-semibold">Độc lập - Tự do - Hạnh phúc</p></div>
+    </div>
+    <div class="mt-3 text-center">
+      <h2 id="printTitle" class="text-base font-bold uppercase">BÁO CÁO BÁN TRÚ</h2>
+      <p id="printMeta" class="text-xs italic"></p>
+    </div>
+  </div>
+
+  <!-- NỘI DUNG -->
+  <main id="appMain" class="mx-auto hidden w-full max-w-7xl flex-1 px-4 py-5 space-y-4">
+    <section id="view-diemdanh" class="space-y-4"></section>
+    <section id="view-gvbt" class="hidden space-y-4"></section>
+    <section id="view-thongbao" class="hidden space-y-4"></section>
+    <section id="view-thongke" class="hidden space-y-4"></section>
+    <section id="view-taichinh" class="hidden space-y-4"></section>
+    <section id="view-hocsinh" class="hidden space-y-4"></section>
+    <section id="view-quantri" class="hidden space-y-4"></section>
+    <section id="view-taikhoan" class="hidden space-y-4"></section>
+  </main>
+
+  <!-- PRINT FOOTER -->
+  <div class="print-footer mt-8 justify-between px-6 text-center text-xs text-black">
+    <div class="w-1/3"><p class="font-bold uppercase">Người lập biểu</p></div>
+    <div class="w-1/3"><p class="font-bold uppercase">Tổ trưởng / Bán trú</p></div>
+    <div class="w-1/3"><p id="printDateSign" class="italic"></p><p class="font-bold uppercase">Ban Giám hiệu</p></div>
+  </div>
+
+  <!-- MODAL QR VIETQR -->
+  <div id="qrModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="flat-card w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Phiếu thu &amp; Mã VietQR</h3>
+        <button onclick="closeQRModal()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <div id="qrModalBody" class="space-y-3 text-sm"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeQRModal()" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold">Đóng</button>
+        <button onclick="window.print()" class="rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white">In phiếu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ĐỔI MẬT KHẨU -->
+  <div id="passModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="flat-card w-full max-w-sm p-5 space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Đổi mật khẩu cá nhân</h3>
+      <form onsubmit="submitChangePass(event)" class="space-y-3">
+        <input id="oldPassInput" type="password" required placeholder="Mật khẩu hiện tại" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input id="newPassInput" type="password" required minlength="4" placeholder="Mật khẩu mới (tối thiểu 4 ký tự)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closePassModal()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">Hủy</button>
+          <button type="submit" class="rounded-lg bg-brand-700 px-4 py-1.5 text-xs font-semibold text-white">Lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL XÁC NHẬN -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="flat-card w-full max-w-sm p-5 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Xác nhận</h3>
+      <p id="confirmMsg" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirm()" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold">Hủy</button>
+        <button id="confirmOkBtn" class="rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. DANH MỤC NGÂN HÀNG VIETQR & HẰNG SỐ
+     *************************************************************************/
+    const STORAGE_KEY = 'THCS_BANTRU_FINAL_V1';
+    const ALL_CLASSES = ['6A1', '6A2', '7A1', '7A2', '8A1', '8A2', '9A1', '9A2'];
+    const GRADES = ['6', '7', '8', '9'];
+    const ALL_ROOMS = Array.from({ length: 60 }, (_, i) => `Phòng ${String(i + 1).padStart(2, '0')}`);
+    const PERM_KEYS = [
+      { key: 'diemdanh', label: 'Điểm danh' },
+      { key: 'catan', label: 'Cắt ăn' },
+      { key: 'gvbt', label: 'Phòng BT' },
+      { key: 'thongbao', label: 'Thông báo' },
+      { key: 'thongke', label: 'Thống kê' },
+      { key: 'taichinh', label: 'Tài chính QR' },
+      { key: 'hocsinh', label: 'HS & Phân phòng' }
+    ];
+    const BANKS = [
+      { bin: '970436', name: 'Vietcombank (VCB)' },
+      { bin: '970415', name: 'VietinBank (CTG)' },
+      { bin: '970418', name: 'BIDV' },
+      { bin: '970405', name: 'Agribank' },
+      { bin: '970422', name: 'MBBank' },
+      { bin: '970407', name: 'Techcombank' },
+      { bin: '970416', name: 'ACB' },
+      { bin: '970432', name: 'VPBank' },
+      { bin: '970423', name: 'TPBank' },
+      { bin: '970403', name: 'Sacombank' },
+      { bin: 'OTHER', name: 'Ngân hàng khác (nhập BIN)' }
+    ];
+
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+    function formatVNDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+    function formatCurrency(v) { return Number(v || 0).toLocaleString('vi-VN') + ' đ'; }
+    function cleanPhone(sdt) { return String(sdt || '').replace(/\D/g, ''); }
+    function sanitizeFilePart(s) { return String(s || '').replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+    /*************************************************************************
+     * 2. DỮ LIỆU MẪU & TRẠNG THÁI
+     *************************************************************************/
+    function defaultPrintTemplate(type) {
+      if (type === 'finance') {
+        return `<div style="font-family:Arial,sans-serif;"><h2>{{TRUONG}} - BẢNG TỔNG HỢP TÀI CHÍNH BÁN TRÚ</h2><p>Ngày: {{NGAY}} • Tổng phải nộp: <strong>{{TONG_TIEN}}</strong></p>{{BANG_TAI_CHINH}}</div>`;
+      }
+      return `<div style="font-family:Arial,sans-serif;"><h2>{{TRUONG}} - DANH SÁCH HỌC SINH VẮNG BÁN TRÚ</h2><p>Ngày: {{NGAY}} • Tổng vắng: <strong>{{TONG_VANG}}</strong></p>{{BANG_VANG}}</div>`;
+    }
+
+    function generateMockState() {
+      const students = [];
+      let n = 1;
+      ALL_CLASSES.forEach((cls, ci) => {
+        for (let i = 1; i <= 12; i++) {
+          const phong = ALL_ROOMS[(ci * 8 + i - 1) % 60];
+          students.push({
+            id: `hs_${n}`,
+            ten: `Học sinh ${cls} - ${String(i).padStart(2, '0')}`,
+            gt: i % 2 === 0 ? 'Nữ' : 'Nam',
+            sdt: `09${String(10000000 + n * 1379).slice(0, 8)}`,
+            lop: cls,
+            phong,
+            bt: i % 12 !== 0,
+            catCoDinh: i === 12,
+            carryOver: i === 2 ? 64000 : (i === 4 ? -32000 : 0),
+            customPrice: 0
+          });
+          n++;
+        }
+      });
+
+      const today = todayISO();
+      const attendance = { [today]: {} };
+      const roomAttendance = { [today]: {} };
+      const notifications = [];
+
+      students.forEach((s, idx) => {
+        attendance[today][s.id] = s.catCoDinh ? 'U' : (idx % 15 === 0 ? 'K' : (s.bt ? 'A' : 'U'));
+        if (idx % 17 === 0) {
+          roomAttendance[today][s.id] = { st: 'VCP', note: 'Xin phép nghỉ' };
+          notifications.push({
+            id: `nt_${s.id}`, date: today, time: '11:30', studentId: s.id,
+            ten: s.ten, gt: s.gt, sdt: s.sdt, lop: s.lop, phong: s.phong,
+            st: 'VCP', note: 'Xin phép nghỉ', read: false
+          });
+        } else {
+          roomAttendance[today][s.id] = { st: 'CM', note: '' };
+        }
+      });
+
+      const accounts = [
+        { username: 'admin', password: '123456', role: 'ADMIN', scope: 'ALL', name: 'Ban Giám hiệu (Quản trị)', permissions: { diemdanh: true, catan: true, gvbt: true, thongbao: true, thongke: true, taichinh: true, hocsinh: true } }
+      ];
+      ALL_CLASSES.forEach(cls => {
+        accounts.push({
+          username: `gvcn_${cls.toLowerCase()}`, password: '123456', role: 'GVCN', scope: cls, name: `GVCN lớp ${cls}`,
+          permissions: { diemdanh: true, catan: true, gvbt: false, thongbao: true, thongke: true, taichinh: true, hocsinh: true }
+        });
+      });
+      ALL_ROOMS.forEach((r, idx) => {
+        const code = `p${String(idx + 1).padStart(2, '0')}`;
+        accounts.push({
+          username: `gvbt_${code}`, password: '123456', role: 'GVBT', scope: r, name: `GVBT ${r}`,
+          permissions: { diemdanh: false, catan: false, gvbt: true, thongbao: true, thongke: false, taichinh: false, hocsinh: false }
+        });
+      });
+
+      return {
+        schoolName: 'Trường THCS Mẫu',
+        donGia: 32000,
+        allowGvcnCustomBank: true,
+        bankConfig: { bankBin: '970436', bankName: 'Vietcombank (VCB)', accountNo: '0123456789', accountName: 'TRUONG THCS MAU' },
+        classBanks: {},
+        bankAuditLogs: [],
+        locks: { all: false, diemdanh: false, catan: false, gvbt: false },
+        printTemplates: { absent: defaultPrintTemplate('absent'), finance: defaultPrintTemplate('finance'), customName: 'Mẫu mặc định nhà trường' },
+        students,
+        attendance,
+        roomAttendance,
+        notifications,
+        accounts
+      };
+    }
+
+    let STATE = loadState();
+    let ORIGINAL_SNAPSHOT = JSON.stringify(STATE);
+    let UNDO_STACK = [];
+    let CURRENT_USER = null;
+    let ACTIVE_TAB = 'diemdanh';
+
+    let DD_DATE = todayISO();
+    let DD_CLASS = '6A1';
+    let DD_DRAFT = {};
+
+    let GVBT_DATE = todayISO();
+    let GVBT_ROOM = 'Phòng 01';
+    let GVBT_DRAFT = {};
+
+    let TK_MODE = 'month';
+    let TK_SCOPE = 'class';
+    let TK_CLASS = '6A1';
+    let TK_GRADE = '6';
+    let TK_REF = todayISO();
+
+    let TC_SCOPE = 'class';
+    let TC_CLASS = '6A1';
+    let TC_GRADE = '6';
+    let TC_REF = todayISO();
+    let TC_SELECTED = new Set();
+    let TC_BANK_DRAFT = null; // { scope, bankBin, bankName, accountNo, accountName }
+    let TC_EDITING_SAVED = false;
+
+    let HS_CLASS = 'ALL';
+    let HS_ROOM = 'ALL';
+    let HS_SEARCH = '';
+
+    let QT_DATE = todayISO();
+    let TEMPLATE_TYPE = 'absent';
+
+    let ACC_ROLE = 'ALL';
+    let ACC_SEARCH = '';
+    let ACC_BULK_SET = 'gvcn';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.students)) {
+            if (!parsed.bankAuditLogs) parsed.bankAuditLogs = [];
+            if (!parsed.classBanks) parsed.classBanks = {};
+            if (!parsed.locks) parsed.locks = { all: false, diemdanh: false, catan: false, gvbt: false };
+            if (!parsed.printTemplates) parsed.printTemplates = { absent: defaultPrintTemplate('absent'), finance: defaultPrintTemplate('finance'), customName: 'Mẫu mặc định' };
+            return parsed;
+          }
+        }
+      } catch (e) { console.warn(e); }
+      const mock = generateMockState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mock));
+      return mock;
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }
+      catch (e) { showToast('Không thể lưu localStorage!', 'error'); }
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'no-print fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border px-4 py-3 text-sm font-medium text-white ' +
+        (type === 'error' ? 'border-red-700 bg-red-800' : type === 'warn' ? 'border-gold-600 bg-gold-600' : 'border-slate-800 bg-slate-900');
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function pushUndoSnapshot(label) {
+      UNDO_STACK.push({ label, data: JSON.stringify(STATE) });
+      if (UNDO_STACK.length > 20) UNDO_STACK.shift();
+      updateUndoUI();
+    }
+
+    function updateUndoUI() {
+      const btn = document.getElementById('undoBtn');
+      if (!btn) return;
+      const draftCount = TC_BANK_DRAFT ? 1 : 0;
+      const total = UNDO_STACK.length + draftCount;
+      btn.disabled = total === 0;
+      btn.textContent = `Undo (${total})`;
+    }
+
+    function performUndo() {
+      if (TC_BANK_DRAFT && ACTIVE_TAB === 'taichinh') {
+        TC_BANK_DRAFT = null;
+        TC_EDITING_SAVED = false;
+        updateUndoUI();
+        renderTaiChinh();
+        showToast('Đã hủy chỉnh sửa nháp tài khoản nhận (quay về bản đã lưu).');
+        return;
+      }
+      const last = UNDO_STACK.pop();
+      if (!last) return;
+      STATE = JSON.parse(last.data);
+      saveState();
+      updateUndoUI();
+      switchTab(ACTIVE_TAB);
+      showToast(`Đã hoàn tác: ${last.label}`);
+    }
+
+    function restoreOriginalData() {
+      openConfirm('Khôi phục ban đầu', 'Khôi phục toàn bộ dữ liệu về trạng thái gốc ban đầu?', () => {
+        STATE = JSON.parse(ORIGINAL_SNAPSHOT);
+        UNDO_STACK = [];
+        TC_BANK_DRAFT = null;
+        TC_EDITING_SAVED = false;
+        saveState();
+        updateUndoUI();
+        switchTab(ACTIVE_TAB);
+        showToast('Đã khôi phục dữ liệu ban đầu!');
+      });
+    }
+
+    function hasPerm(key) {
+      if (!CURRENT_USER) return false;
+      if (CURRENT_USER.role === 'ADMIN') return true;
+      return Boolean(CURRENT_USER.permissions && CURRENT_USER.permissions[key]);
+    }
+
+    function isLocked(section) {
+      if (!CURRENT_USER || CURRENT_USER.role === 'ADMIN') return false;
+      const locks = STATE.locks || {};
+      return Boolean(locks.all || locks[section]);
+    }
+
+    function statusRoomLabel(st) {
+      if (st === 'VCD') return { text: 'Vắng cố định', cls: 'bg-slate-200 text-slate-700 border-slate-300' };
+      if (st === 'VCP') return { text: 'Vắng có phép', cls: 'bg-gold-50 text-gold-700 border-gold-200' };
+      if (st === 'VKP') return { text: 'Vắng không phép', cls: 'bg-red-50 text-red-700 border-red-200' };
+      return { text: 'Có mặt', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    }
+
+    function phoneActionHTML(sdt, name, statusText, dateIso) {
+      const clean = cleanPhone(sdt);
+      if (!clean) return '<span class="text-xs text-slate-400">—</span>';
+      const msg = encodeURIComponent(`THCS báo PH em ${name} (${formatVNDate(dateIso)}): ${statusText || 'Cập nhật bán trú'}.`);
+      return `<div class="flex flex-wrap items-center gap-1"><span class="font-mono text-xs">${sdt}</span><a href="tel:${clean}" class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">Gọi</a><a href="sms:${clean}?body=${msg}" class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">SMS</a><a href="https://zalo.me/${clean}" target="_blank" rel="noopener" class="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 border border-sky-200">Zalo</a></div>`;
+    }
+
+    /*************************************************************************
+     * 3. ĐĂNG NHẬP, ĐỔI MK, CONFIRM
+     *************************************************************************/
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value.trim().toLowerCase();
+      const p = document.getElementById('loginPass').value;
+      const acc = STATE.accounts.find(a => a.username.toLowerCase() === u && a.password === p);
+      if (!acc) return showToast('Sai tên đăng nhập hoặc mật khẩu!', 'error');
+      CURRENT_USER = acc;
+      if (acc.role === 'GVCN') { DD_CLASS = acc.scope; TK_CLASS = acc.scope; TC_CLASS = acc.scope; HS_CLASS = acc.scope; }
+      if (acc.role === 'GVBT') { GVBT_ROOM = acc.scope; }
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appHeader').classList.remove('hidden');
+      document.getElementById('appMain').classList.remove('hidden');
+      renderLockBanner();
+      switchTab(acc.role === 'GVBT' ? 'gvbt' : 'diemdanh');
+      showToast(`Xin chào ${acc.name}!`);
+    }
+
+    function logoutApp() {
+      CURRENT_USER = null;
+      document.getElementById('appHeader').classList.add('hidden');
+      document.getElementById('appMain').classList.add('hidden');
+      document.getElementById('lockBanner').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function openChangePassModal() { document.getElementById('passModal').classList.remove('hidden'); document.getElementById('passModal').classList.add('flex'); }
+    function closePassModal() { document.getElementById('passModal').classList.add('hidden'); document.getElementById('passModal').classList.remove('flex'); }
+    function submitChangePass(e) {
+      e.preventDefault();
+      const oldP = document.getElementById('oldPassInput').value;
+      const newP = document.getElementById('newPassInput').value;
+      if (oldP !== CURRENT_USER.password) return showToast('Mật khẩu hiện tại không đúng!', 'error');
+      CURRENT_USER.password = newP;
+      const idx = STATE.accounts.findIndex(a => a.username === CURRENT_USER.username);
+      if (idx >= 0) STATE.accounts[idx].password = newP;
+      saveState();
+      closePassModal();
+      showToast('Đã đổi mật khẩu!');
+    }
+
+    let __confirmCb = null;
+    function openConfirm(title, msg, cb) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMsg').textContent = msg;
+      __confirmCb = cb;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      document.getElementById('confirmModal').classList.add('flex');
+    }
+    function closeConfirm() { document.getElementById('confirmModal').classList.add('hidden'); document.getElementById('confirmModal').classList.remove('flex'); __confirmCb = null; }
+    document.getElementById('confirmOkBtn').addEventListener('click', () => { if (__confirmCb) __confirmCb(); closeConfirm(); });
+
+    /*************************************************************************
+     * 4. ĐIỀU HƯỚNG & TÌM KIẾM
+     *************************************************************************/
+    function renderLockBanner() {
+      const locks = STATE.locks || {};
+      const active = [];
+      if (locks.all) active.push('Toàn bộ hệ thống');
+      if (locks.diemdanh) active.push('Điểm danh');
+      if (locks.catan) active.push('Cắt ăn');
+      if (locks.gvbt) active.push('Phòng bán trú');
+      const el = document.getElementById('lockBanner');
+      if (active.length && CURRENT_USER?.role !== 'ADMIN') {
+        el.textContent = `Quản trị đang KHÓA nhập liệu: ${active.join(', ')}.`;
+        el.classList.remove('hidden');
+      } else el.classList.add('hidden');
+    }
+
+    function renderNav() {
+      const unread = STATE.notifications.filter(n => !n.read && (CURRENT_USER.role !== 'GVCN' || n.lop === CURRENT_USER.scope)).length;
+      const badge = unread > 0 ? `<span class="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">${unread}</span>` : '';
+      const tabs = [];
+      if (hasPerm('diemdanh')) tabs.push({ id: 'diemdanh', label: 'Điểm danh & Cắt ăn' });
+      if (hasPerm('gvbt')) tabs.push({ id: 'gvbt', label: 'Phòng bán trú (60)' });
+      if (hasPerm('thongbao')) tabs.push({ id: 'thongbao', label: `Thông báo${badge}` });
+      if (hasPerm('thongke')) tabs.push({ id: 'thongke', label: 'Thống kê' });
+      if (hasPerm('taichinh')) tabs.push({ id: 'taichinh', label: 'Tài chính & VietQR' });
+      if (hasPerm('hocsinh')) tabs.push({ id: 'hocsinh', label: 'HS & Phân phòng' });
+      if (CURRENT_USER.role === 'ADMIN') {
+        tabs.push({ id: 'quantri', label: 'In PDF Toàn trường' });
+        tabs.push({ id: 'taikhoan', label: 'Quản trị & Khóa' });
+      }
+      if (!tabs.find(t => t.id === ACTIVE_TAB)) ACTIVE_TAB = tabs[0]?.id || 'diemdanh';
+      document.getElementById('navTabs').innerHTML = tabs.map(t => `<button onclick="switchTab('${t.id}')" class="whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold ${t.id === ACTIVE_TAB ? 'border-brand-700 text-brand-700 bg-brand-50/60' : 'border-transparent text-slate-600 hover:text-brand-700'}">${t.label}</button>`).join('');
+      document.getElementById('headerSubtitle').textContent = `${CURRENT_USER.name} • ${CURRENT_USER.role === 'ADMIN' ? 'Toàn trường' : CURRENT_USER.scope}`;
+    }
+
+    function switchTab(tabId) {
+      ACTIVE_TAB = tabId;
+      ['diemdanh', 'gvbt', 'thongbao', 'thongke', 'taichinh', 'hocsinh', 'quantri', 'taikhoan'].forEach(id => {
+        document.getElementById(`view-${id}`).classList.toggle('hidden', id !== tabId);
+      });
+      renderNav();
+      renderLockBanner();
+      updateUndoUI();
+      if (tabId === 'diemdanh') { initDDDraft(); renderDiemDanh(); }
+      if (tabId === 'gvbt') { initGVBTDraft(); renderGVBT(); }
+      if (tabId === 'thongbao') renderThongBao();
+      if (tabId === 'thongke') renderThongKe();
+      if (tabId === 'taichinh') renderTaiChinh();
+      if (tabId === 'hocsinh') renderHocSinh();
+      if (tabId === 'quantri') renderQuanTri();
+      if (tabId === 'taikhoan') renderTaiKhoan();
+    }
+
+    function handleGlobalSearch(q) {
+      const box = document.getElementById('globalSearchResults');
+      const key = String(q || '').trim().toLowerCase();
+      if (!key) return box.classList.add('hidden');
+      const isAdmin = CURRENT_USER?.role === 'ADMIN';
+      const matches = STATE.students.filter(s => {
+        if (!isAdmin && CURRENT_USER?.role === 'GVCN' && s.lop !== CURRENT_USER.scope) return false;
+        if (!isAdmin && CURRENT_USER?.role === 'GVBT' && s.phong !== CURRENT_USER.scope) return false;
+        return s.ten.toLowerCase().includes(key) || s.lop.toLowerCase().includes(key) || s.phong.toLowerCase().includes(key) || String(s.sdt || '').includes(key);
+      }).slice(0, 8);
+      box.innerHTML = `<div class="flat-card p-3 text-xs"><div class="mb-2 flex justify-between font-bold"><span>Kết quả (${matches.length})</span><button onclick="document.getElementById('globalSearch').value=''; handleGlobalSearch('')" class="text-brand-700">Đóng</button></div>${matches.map(s => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-1.5"><span><strong>${s.ten}</strong> • Lớp <strong class="text-brand-700">${s.lop}</strong> • ${s.phong}</span>${phoneActionHTML(s.sdt, s.ten, '', todayISO())}</div>`).join('')}</div>`;
+      box.classList.remove('hidden');
+    }
+
+    /*************************************************************************
+     * 5. ĐIỂM DANH & CẮT ĂN
+     *************************************************************************/
+    function initDDDraft() {
+      DD_DRAFT = {};
+      const saved = STATE.attendance[DD_DATE] || {};
+      STATE.students.filter(s => s.lop === DD_CLASS).forEach(s => {
+        DD_DRAFT[s.id] = s.catCoDinh ? 'U' : (saved[s.id] || (s.bt ? 'A' : 'U'));
+      });
+    }
+
+    function renderDiemDanh() {
+      const isAdmin = CURRENT_USER.role === 'ADMIN';
+      if (!isAdmin) DD_CLASS = CURRENT_USER.scope;
+      const locked = isLocked('diemdanh') || isLocked('catan');
+      const list = STATE.students.filter(s => s.lop === DD_CLASS);
+      const saved = STATE.attendance[DD_DATE] || {};
+      let catCoDinh = 0, catTam = 0;
+      list.forEach(s => {
+        if (s.catCoDinh) catCoDinh++;
+        else if ((DD_DRAFT[s.id] || saved[s.id]) === 'K') catTam++;
+      });
+
+      document.getElementById('view-diemdanh').innerHTML = `
+        <div class="flat-card p-4 flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <div><label class="mb-1 block text-xs font-semibold">Ngày</label><input type="date" value="${DD_DATE}" onchange="DD_DATE=this.value; initDDDraft(); renderDiemDanh()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" /></div>
+            <div><label class="mb-1 block text-xs font-semibold">Lớp</label><select onchange="DD_CLASS=this.value; initDDDraft(); renderDiemDanh()" ${!isAdmin ? 'disabled' : ''} class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold disabled:bg-slate-100">${ALL_CLASSES.map(c => `<option value="${c}" ${c === DD_CLASS ? 'selected' : ''}>Lớp ${c}</option>`).join('')}</select></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportCatAnCSV('${DD_DATE}')" class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Xuất DS cắt ăn</button>
+            <button onclick="printGeneric('DANH SÁCH CẮT ĂN LỚP ${DD_CLASS}', 'Ngày ${formatVNDate(DD_DATE)}')" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold">In DS cắt ăn</button>
+            <button onclick="saveDiemDanh()" ${locked ? 'disabled' : ''} class="rounded-lg bg-brand-700 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Lưu điểm danh</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="flat-card p-3"><p class="text-xs text-slate-500">Sĩ số</p><p class="text-xl font-bold">${list.length}</p></div>
+          <div class="flat-card p-3"><p class="text-xs text-slate-500">Cắt ăn tạm thời</p><p class="text-xl font-bold text-gold-700">${catTam}</p></div>
+          <div class="flat-card p-3"><p class="text-xs text-slate-500">Cắt ăn cố định</p><p class="text-xl font-bold text-slate-700">${catCoDinh}</p></div>
+        </div>
+        <div class="flat-card overflow-x-auto">
+          <table class="w-full min-w-[760px] text-left text-sm">
+            <thead class="border-b bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <tr><th class="p-3 text-center">STT</th><th class="p-3">Họ tên</th><th class="p-3 text-center">Phòng</th><th class="p-3">SĐT PH</th><th class="p-3 text-center">Cắt CĐ</th><th class="p-3 text-center">Cắt tạm</th><th class="p-3 text-center">K. ngủ</th></tr>
+            </thead>
+            <tbody class="divide-y">
+              ${list.map((s, i) => {
+                const st = DD_DRAFT[s.id] || 'A';
+                return `<tr class="${s.catCoDinh ? 'row-kdk' : ''}">
+                  <td class="p-2.5 text-center text-xs">${i + 1}</td>
+                  <td class="p-2.5 font-medium">${s.ten}</td>
+                  <td class="p-2.5 text-center text-xs">${s.phong}</td>
+                  <td class="p-2.5">${phoneActionHTML(s.sdt, s.ten, st === 'K' ? 'Cắt ăn tạm thời' : 'Ăn bán trú', DD_DATE)}</td>
+                  <td class="p-2.5 text-center"><input type="checkbox" ${s.catCoDinh ? 'checked' : ''} ${locked ? 'disabled' : ''} onchange="pushUndoSnapshot('Cắt ăn cố định'); s.catCoDinh=this.checked; DD_DRAFT['${s.id}']=this.checked?'U':'A'; renderDiemDanh()" /></td>
+                  <td class="p-2.5 text-center"><input type="checkbox" ${st === 'K' ? 'checked' : ''} ${locked || s.catCoDinh ? 'disabled' : ''} onchange="DD_DRAFT['${s.id}']=this.checked?'K':'A'; renderDiemDanh()" /></td>
+                  <td class="p-2.5 text-center"><input type="checkbox" ${st === 'N' ? 'checked' : ''} ${locked || s.catCoDinh ? 'disabled' : ''} onchange="DD_DRAFT['${s.id}']=this.checked?'N':'A'; renderDiemDanh()" /></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function saveDiemDanh() {
+      pushUndoSnapshot(`Lưu điểm danh ${DD_CLASS}`);
+      if (!STATE.attendance[DD_DATE]) STATE.attendance[DD_DATE] = {};
+      STATE.students.filter(s => s.lop === DD_CLASS).forEach(s => {
+        STATE.attendance[DD_DATE][s.id] = s.catCoDinh ? 'U' : (DD_DRAFT[s.id] || 'A');
+      });
+      saveState();
+      showToast(`Đã lưu điểm danh lớp ${DD_CLASS}!`);
+    }
+
+    function exportCatAnCSV(dateIso) {
+      const saved = STATE.attendance[dateIso] || {};
+      const rows = [['STT', 'Họ tên', 'Lớp', 'Phòng', 'SĐT PH', 'Loại cắt ăn']];
+      let k = 0;
+      STATE.students.forEach(s => {
+        if (CURRENT_USER.role === 'GVCN' && s.lop !== CURRENT_USER.scope) return;
+        const type = s.catCoDinh ? 'Cắt ăn cố định' : (saved[s.id] === 'K' ? 'Cắt ăn tạm thời' : '');
+        if (type) rows.push([++k, s.ten, s.lop, s.phong, s.sdt, type]);
+      });
+      downloadCSV(`ds-cat-an-${dateIso}.csv`, rows);
+    }
+
+    /*************************************************************************
+     * 6. PHÒNG BÁN TRÚ (60 PHÒNG - LUÔN HIỆN LỚP)
+     *************************************************************************/
+    function initGVBTDraft() {
+      GVBT_DRAFT = {};
+      const saved = STATE.roomAttendance[GVBT_DATE] || {};
+      STATE.students.filter(s => s.phong === GVBT_ROOM).forEach(s => {
+        GVBT_DRAFT[s.id] = saved[s.id] ? { ...saved[s.id] } : { st: 'CM', note: '' };
+      });
+    }
+
+    function renderGVBT() {
+      const isAdmin = CURRENT_USER.role === 'ADMIN';
+      if (!isAdmin && CURRENT_USER.role === 'GVBT') GVBT_ROOM = CURRENT_USER.scope;
+      const locked = isLocked('gvbt');
+      const list = STATE.students.filter(s => s.phong === GVBT_ROOM);
+
+      document.getElementById('view-gvbt').innerHTML = `
+        <div class="flat-card p-4 flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <div><label class="mb-1 block text-xs font-semibold">Ngày</label><input type="date" value="${GVBT_DATE}" onchange="GVBT_DATE=this.value; initGVBTDraft(); renderGVBT()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" /></div>
+            <div><label class="mb-1 block text-xs font-semibold">Phòng (60 phòng)</label><select onchange="GVBT_ROOM=this.value; initGVBTDraft(); renderGVBT()" ${!isAdmin ? 'disabled' : ''} class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-bold disabled:bg-slate-100">${ALL_ROOMS.map(r => `<option value="${r}" ${r === GVBT_ROOM ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+          </div>
+          <button onclick="saveGVBT()" ${locked ? 'disabled' : ''} class="rounded-lg bg-brand-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Lưu &amp; Báo GVCN</button>
+        </div>
+        <div class="flat-card overflow-x-auto">
+          <table class="w-full min-w-[760px] text-left text-sm">
+            <thead class="border-b bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <tr><th class="p-3 text-center">STT</th><th class="p-3">Họ tên</th><th class="p-3 text-center">Lớp</th><th class="p-3">SĐT PH</th><th class="p-3 text-center">Trạng thái</th><th class="p-3">Ghi chú</th></tr>
+            </thead>
+            <tbody class="divide-y">
+              ${list.map((s, i) => {
+                const rec = GVBT_DRAFT[s.id] || { st: 'CM', note: '' };
+                const lbl = statusRoomLabel(rec.st);
+                return `<tr>
+                  <td class="p-2.5 text-center text-xs">${i + 1}</td>
+                  <td class="p-2.5 font-medium">${s.ten}</td>
+                  <td class="p-2.5 text-center font-bold text-brand-700">${s.lop}</td>
+                  <td class="p-2.5">${phoneActionHTML(s.sdt, s.ten, lbl.text, GVBT_DATE)}</td>
+                  <td class="p-2.5 text-center"><select ${locked ? 'disabled' : ''} onchange="GVBT_DRAFT['${s.id}'].st=this.value; renderGVBT()" class="rounded border px-2 py-1 text-xs font-semibold ${lbl.cls}"><option value="CM" ${rec.st === 'CM' ? 'selected' : ''}>Có mặt</option><option value="VCD" ${rec.st === 'VCD' ? 'selected' : ''}>Vắng cố định</option><option value="VCP" ${rec.st === 'VCP' ? 'selected' : ''}>Vắng có phép</option><option value="VKP" ${rec.st === 'VKP' ? 'selected' : ''}>Vắng không phép</option></select></td>
+                  <td class="p-2.5"><input type="text" value="${rec.note || ''}" ${locked ? 'disabled' : ''} oninput="GVBT_DRAFT['${s.id}'].note=this.value" class="w-full rounded border border-slate-300 px-2 py-1 text-xs" /></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function saveGVBT() {
+      pushUndoSnapshot(`Lưu phòng ${GVBT_ROOM}`);
+      if (!STATE.roomAttendance[GVBT_DATE]) STATE.roomAttendance[GVBT_DATE] = {};
+      const timeNow = new Date().toTimeString().slice(0, 5);
+      let absent = 0;
+      STATE.students.filter(s => s.phong === GVBT_ROOM).forEach(s => {
+        const rec = GVBT_DRAFT[s.id] || { st: 'CM', note: '' };
+        STATE.roomAttendance[GVBT_DATE][s.id] = { ...rec };
+        if (rec.st !== 'CM') {
+          absent++;
+          const idx = STATE.notifications.findIndex(n => n.date === GVBT_DATE && n.studentId === s.id);
+          const item = { id: `nt_${s.id}_${Date.now()}`, date: GVBT_DATE, time: timeNow, studentId: s.id, ten: s.ten, gt: s.gt, sdt: s.sdt, lop: s.lop, phong: s.phong, st: rec.st, note: rec.note, read: false };
+          if (idx >= 0) STATE.notifications[idx] = item; else STATE.notifications.unshift(item);
+        }
+      });
+      saveState();
+      renderNav();
+      showToast(`Đã lưu ${GVBT_ROOM} (${absent} HS vắng đã báo GVCN).`);
+    }
+
+    /*************************************************************************
+     * 7. THÔNG BÁO
+     *************************************************************************/
+    function renderThongBao() {
+      const list = STATE.notifications.filter(n => {
+        if (CURRENT_USER.role === 'GVCN') return n.lop === CURRENT_USER.scope;
+        if (CURRENT_USER.role === 'GVBT') return n.phong === CURRENT_USER.scope;
+        return true;
+      });
+      document.getElementById('view-thongbao').innerHTML = `
+        <div class="flat-card p-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold">Thông báo vắng bán trú (${list.length})</h2>
+          <button onclick="markAllNotifRead()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">Đánh dấu đã đọc</button>
+        </div>
+        <div class="space-y-2">
+          ${list.map(n => {
+            const lbl = statusRoomLabel(n.st);
+            return `<div class="flat-card p-3 flex flex-wrap items-center justify-between gap-2 ${!n.read ? 'border-l-4 border-l-brand-700' : ''}">
+              <div><span class="font-bold">${n.ten}</span> • Lớp <strong class="text-brand-700">${n.lop}</strong> • ${n.phong} <span class="ml-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${lbl.cls}">${lbl.text}</span><p class="text-xs text-slate-500">${formatVNDate(n.date)} ${n.time} ${n.note ? '• ' + n.note : ''}</p></div>
+              ${phoneActionHTML(n.sdt, n.ten, lbl.text, n.date)}
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function markAllNotifRead() {
+      STATE.notifications.forEach(n => { if (CURRENT_USER.role !== 'GVCN' || n.lop === CURRENT_USER.scope) n.read = true; });
+      saveState(); renderNav(); renderThongBao();
+    }
+
+    /*************************************************************************
+     * 8. THỐNG KÊ NGÀY / TUẦN / THÁNG (LỚP / KHỐI / TOÀN TRƯỜNG)
+     *************************************************************************/
+    function getDatesInRange(mode, refIso) {
+      const ref = new Date(refIso + 'T00:00:00');
+      if (mode === 'day') return [refIso];
+      const out = [];
+      if (mode === 'week') {
+        const day = ref.getDay() || 7;
+        const mon = new Date(ref); mon.setDate(ref.getDate() - (day - 1));
+        for (let i = 0; i < 5; i++) { const c = new Date(mon); c.setDate(mon.getDate() + i); out.push(c.toISOString().slice(0, 10)); }
+        return out;
+      }
+      const y = ref.getFullYear(), m = ref.getMonth(), dim = new Date(y, m + 1, 0).getDate();
+      for (let d = 1; d <= dim; d++) { const c = new Date(y, m, d); if (c.getDay() !== 0 && c.getDay() !== 6) out.push(c.toISOString().slice(0, 10)); }
+      return out;
+    }
+
+    function renderThongKe() {
+      const isAdmin = CURRENT_USER.role === 'ADMIN';
+      if (!isAdmin) { TK_SCOPE = 'class'; TK_CLASS = CURRENT_USER.scope; }
+      const dates = getDatesInRange(TK_MODE, TK_REF);
+      const targets = TK_SCOPE === 'school' && isAdmin ? ALL_CLASSES : TK_SCOPE === 'grade' && isAdmin ? ALL_CLASSES.filter(c => c[0] === TK_GRADE) : [TK_CLASS];
+
+      const rows = targets.map(cls => {
+        const list = STATE.students.filter(s => s.lop === cls);
+        let an = 0, cat = 0, vangPhong = 0;
+        dates.forEach(d => {
+          const att = STATE.attendance[d] || {};
+          const rm = STATE.roomAttendance[d] || {};
+          list.forEach(s => {
+            const st = s.catCoDinh ? 'U' : (att[s.id] || (s.bt ? 'A' : 'U'));
+            if (st === 'A' || st === 'N') an++;
+            if (st === 'K' || s.catCoDinh) cat++;
+            if (rm[s.id] && rm[s.id].st !== 'CM') vangPhong++;
+          });
+        });
+        return { cls, siSo: list.length, an, cat, vangPhong, tien: an * STATE.donGia };
+      });
+
+      document.getElementById('view-thongke').innerHTML = `
+        <div class="flat-card p-4 flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <div><label class="mb-1 block text-xs font-semibold">Kỳ</label><select onchange="TK_MODE=this.value; renderThongKe()" class="rounded-lg border px-3 py-1.5 text-sm"><option value="day" ${TK_MODE === 'day' ? 'selected' : ''}>Ngày</option><option value="week" ${TK_MODE === 'week' ? 'selected' : ''}>Tuần</option><option value="month" ${TK_MODE === 'month' ? 'selected' : ''}>Tháng</option></select></div>
+            <div><label class="mb-1 block text-xs font-semibold">Phạm vi</label><select onchange="TK_SCOPE=this.value; renderThongKe()" ${!isAdmin ? 'disabled' : ''} class="rounded-lg border px-3 py-1.5 text-sm disabled:bg-slate-100"><option value="class" ${TK_SCOPE === 'class' ? 'selected' : ''}>Theo lớp</option><option value="grade" ${TK_SCOPE === 'grade' ? 'selected' : ''}>Theo khối</option><option value="school" ${TK_SCOPE === 'school' ? 'selected' : ''}>Toàn trường</option></select></div>
+            ${TK_SCOPE === 'class' ? `<select onchange="TK_CLASS=this.value; renderThongKe()" ${!isAdmin ? 'disabled' : ''} class="rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:bg-slate-100">${ALL_CLASSES.map(c => `<option value="${c}" ${c === TK_CLASS ? 'selected' : ''}>Lớp ${c}</option>`).join('')}</select>` : ''}
+            ${TK_SCOPE === 'grade' && isAdmin ? `<select onchange="TK_GRADE=this.value; renderThongKe()" class="rounded-lg border px-3 py-1.5 text-sm font-semibold">${GRADES.map(g => `<option value="${g}" ${g === TK_GRADE ? 'selected' : ''}>Khối ${g}</option>`).join('')}</select>` : ''}
+            <input type="date" value="${TK_REF}" onchange="TK_REF=this.value; renderThongKe()" class="rounded-lg border px-3 py-1.5 text-sm" />
+          </div>
+          <button onclick="printGeneric('THỐNG KÊ BÁN TRÚ (${TK_MODE.toUpperCase()})', 'Ngày mốc: ${formatVNDate(TK_REF)}')" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white">In PDF</button>
+        </div>
+        <div class="flat-card overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="border-b bg-slate-50 text-xs font-semibold uppercase text-slate-600"><tr><th class="p-3">Lớp</th><th class="p-3 text-center">Sĩ số</th><th class="p-3 text-center">Suất ăn</th><th class="p-3 text-center">Cắt ăn</th><th class="p-3 text-center">Vắng phòng</th><th class="p-3 text-right">Thành tiền</th></tr></thead>
+            <tbody class="divide-y">
+              ${rows.map(r => `<tr><td class="p-3 font-bold text-brand-700">${r.cls}</td><td class="p-3 text-center">${r.siSo}</td><td class="p-3 text-center font-semibold text-emerald-700">${r.an}</td><td class="p-3 text-center text-gold-700">${r.cat}</td><td class="p-3 text-center text-red-700">${r.vangPhong}</td><td class="p-3 text-right font-bold">${formatCurrency(r.tien)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 9. TÀI CHÍNH & VIETQR (TK NHẬN + UNDO TRƯỚC LƯU + LỊCH SỬ SỬA + ĐỒNG LOẠT + CHỌN)
+     *************************************************************************/
+    function getBankScopeKey() {
+      if (CURRENT_USER.role === 'ADMIN' && TC_SCOPE === 'class') return `class_${TC_CLASS}`;
+      if (CURRENT_USER.role === 'GVCN') return `class_${CURRENT_USER.scope}`;
+      return 'school';
+    }
+
+    function getSavedBankConfig(scopeKey) {
+      if (scopeKey.startsWith('class_')) {
+        const cls = scopeKey.replace('class_', '');
+        if (STATE.classBanks[cls] && STATE.classBanks[cls].accountNo) return STATE.classBanks[cls];
+      }
+      return STATE.bankConfig;
+    }
+
+    function getActiveBankConfig() {
+      const scopeKey = getBankScopeKey();
+      if (TC_BANK_DRAFT && TC_BANK_DRAFT.scope === scopeKey) return TC_BANK_DRAFT;
+      return getSavedBankConfig(scopeKey);
+    }
+
+    function startEditBankDraft() {
+      const scopeKey = getBankScopeKey();
+      const base = getSavedBankConfig(scopeKey);
+      TC_BANK_DRAFT = { scope: scopeKey, ...base };
+      TC_EDITING_SAVED = true;
+      updateUndoUI();
+      renderTaiChinh();
+    }
+
+    function saveBankConfig() {
+      const scopeKey = getBankScopeKey();
+      const binSel = document.getElementById('bankBinSelect').value;
+      const customBin = (document.getElementById('bankCustomBin')?.value || '').trim();
+      const bankBin = binSel === 'OTHER' ? customBin : binSel;
+      const bankObj = BANKS.find(b => b.bin === binSel) || { name: bankBin };
+      const bankName = document.getElementById('bankNameInput').value.trim() || bankObj.name;
+      const accountNo = document.getElementById('bankAccInput').value.trim();
+      const accountName = document.getElementById('bankHolderInput').value.trim().toUpperCase();
+
+      if (!bankBin || !accountNo || !accountName) {
+        return showToast('Vui lòng chọn ngân hàng, nhập số tài khoản và chủ tài khoản!', 'error');
+      }
+
+      const oldCfg = { ...getSavedBankConfig(scopeKey) };
+      const newCfg = { bankBin, bankName, accountNo, accountName };
+
+      if (scopeKey.startsWith('class_')) {
+        const cls = scopeKey.replace('class_', '');
+        STATE.classBanks[cls] = newCfg;
+      } else {
+        STATE.bankConfig = newCfg;
+      }
+
+      // Ghi lịch sử chỉnh sửa (tên tài khoản sửa + ngày giờ sửa)
+      STATE.bankAuditLogs.unshift({
+        time: new Date().toLocaleString('vi-VN'),
+        editor: `${CURRENT_USER.name} (${CURRENT_USER.username})`,
+        scope: scopeKey,
+        oldInfo: `${oldCfg.bankName} • ${oldCfg.accountNo} • ${oldCfg.accountName}`,
+        newInfo: `${newCfg.bankName} • ${newCfg.accountNo} • ${newCfg.accountName}`
+      });
+
+      // Chốt cứng sau khi lưu: xóa draft nháp để không thể Undo ngược lại trước khi lưu
+      TC_BANK_DRAFT = null;
+      TC_EDITING_SAVED = false;
+      saveState();
+      updateUndoUI();
+      renderTaiChinh();
+      showToast('Đã lưu tài khoản nhận (đã chốt, đã ghi lịch sử sửa).');
+    }
+
+    function computeFinanceRows() {
+      const isAdmin = CURRENT_USER.role === 'ADMIN';
+      const dates = getDatesInRange('month', TC_REF);
+      const list = STATE.students.filter(s => {
+        if (!isAdmin) return s.lop === CURRENT_USER.scope;
+        if (TC_SCOPE === 'class') return s.lop === TC_CLASS;
+        if (TC_SCOPE === 'grade') return s.lop[0] === TC_GRADE;
+        return true;
+      });
+      return list.map(s => {
+        let meals = 0;
+        dates.forEach(d => {
+          const st = s.catCoDinh ? 'U' : ((STATE.attendance[d] && STATE.attendance[d][s.id]) || (s.bt ? 'A' : 'U'));
+          if (st === 'A' || st === 'N') meals++;
+        });
+        const price = Number(s.customPrice) > 0 ? Number(s.customPrice) : Number(STATE.donGia || 0);
+        const carry = Number(s.carryOver || 0);
+        const totalDue = Math.max(0, meals * price + carry);
+        return { student: s, meals, price, carry, totalDue };
+      });
+    }
+
+    function buildVietQRUrl(student, amount) {
+      const cfg = getActiveBankConfig();
+      const content = encodeURIComponent(`BT ${student.lop} ${student.ten}`.slice(0, 40));
+      const holder = encodeURIComponent(cfg.accountName || '');
+      return `https://img.vietqr.io/image/${cfg.bankBin}-${cfg.accountNo}-compact2.png?amount=${amount}&addInfo=${content}&accountName=${holder}`;
+    }
+
+    function renderTaiChinh() {
+      const isAdmin = CURRENT_USER.role === 'ADMIN';
+      if (!isAdmin) TC_CLASS = CURRENT_USER.scope;
+      const scopeKey = getBankScopeKey();
+      const savedCfg = getSavedBankConfig(scopeKey);
+      const isEditing = Boolean(TC_BANK_DRAFT && TC_BANK_DRAFT.scope === scopeKey) || TC_EDITING_SAVED || !savedCfg.accountNo;
+      const curCfg = isEditing ? (TC_BANK_DRAFT || savedCfg) : savedCfg;
+      const binInList = BANKS.some(b => b.bin === curCfg.bankBin);
+      const rows = computeFinanceRows();
+
+      const totalDueAll = rows.reduce((a, r) => a + r.totalDue, 0);
+      const selectedRows = rows.filter(r => TC_SELECTED.has(r.student.id));
+
+      document.getElementById('view-taichinh').innerHTML = `
+        <!-- TÀI KHOẢN NHẬN TIỀN VIETQR -->
+        <div class="flat-card p-4 space-y-3 border-l-4 border-l-brand-700">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Tài khoản nhận tiền VietQR (${scopeKey === 'school' ? 'Toàn trường' : scopeKey.replace('class_', 'Lớp ')})</h2>
+              <p class="text-xs text-slate-500">Chưa lưu có thể Undo về ban đầu. Đã lưu sẽ chốt (không Undo ngược lại), sửa lại sẽ lưu lịch sử người &amp; giờ sửa.</p>
+            </div>
+            <div class="flex gap-2">
+              ${!isEditing ? `<button onclick="startEditBankDraft()" class="rounded-lg border border-gold-400 bg-gold-50 px-3 py-1.5 text-xs font-bold text-gold-700">Chỉnh sửa thông tin đã lưu</button>`
+                : `<button onclick="saveBankConfig()" class="rounded-lg bg-brand-700 px-4 py-1.5 text-xs font-bold text-white">Lưu tài khoản</button>`}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div>
+              <label class="mb-1 block text-xs font-semibold">Ngân hàng</label>
+              <select id="bankBinSelect" ${!isEditing ? 'disabled' : ''} onchange="TC_BANK_DRAFT={scope:'${scopeKey}',bankBin:this.value,bankName:this.options[this.selectedIndex].text,accountNo:document.getElementById('bankAccInput').value,accountName:document.getElementById('bankHolderInput').value}; renderTaiChinh()" class="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-100">
+                ${BANKS.map(b => `<option value="${b.bin}" ${(binInList ? curCfg.bankBin : 'OTHER') === b.bin ? 'selected' : ''}>${b.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold">Tên hiển thị / BIN</label>
+              <input id="bankNameInput" type="text" ${!isEditing ? 'disabled' : ''} value="${curCfg.bankName || ''}" oninput="if(!TC_BANK_DRAFT) TC_BANK_DRAFT={scope:'${scopeKey}',...getSavedBankConfig('${scopeKey}')}; TC_BANK_DRAFT.bankName=this.value; updateUndoUI()" class="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-100" />
+              ${!binInList || curCfg.bankBin === 'OTHER' ? `<input id="bankCustomBin" type="text" ${!isEditing ? 'disabled' : ''} value="${curCfg.bankBin === 'OTHER' ? '' : curCfg.bankBin}" placeholder="Nhập mã BIN (VD: 970436)" class="mt-1 w-full rounded-lg border px-3 py-1.5 text-xs font-mono" />` : ''}
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold">Số tài khoản nhận</label>
+              <input id="bankAccInput" type="text" ${!isEditing ? 'disabled' : ''} value="${curCfg.accountNo || ''}" oninput="if(!TC_BANK_DRAFT) TC_BANK_DRAFT={scope:'${scopeKey}',...getSavedBankConfig('${scopeKey}')}; TC_BANK_DRAFT.accountNo=this.value; updateUndoUI()" class="w-full rounded-lg border px-3 py-2 text-sm font-mono disabled:bg-slate-100" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold">Chủ tài khoản nhận</label>
+              <input id="bankHolderInput" type="text" ${!isEditing ? 'disabled' : ''} value="${curCfg.accountName || ''}" oninput="if(!TC_BANK_DRAFT) TC_BANK_DRAFT={scope:'${scopeKey}',...getSavedBankConfig('${scopeKey}')}; TC_BANK_DRAFT.accountName=this.value.toUpperCase(); updateUndoUI()" class="w-full rounded-lg border px-3 py-2 text-sm uppercase disabled:bg-slate-100" />
+            </div>
+          </div>
+
+          ${STATE.bankAuditLogs.length ? `<details class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs"><summary class="cursor-pointer font-semibold text-slate-700">Lịch sử chỉnh sửa tài khoản (${STATE.bankAuditLogs.length})</summary><div class="mt-2 space-y-1 max-h-32 overflow-y-auto">${STATE.bankAuditLogs.map(l => `<div class="border-b border-slate-200 pb-1"><strong>${l.time}</strong> • ${l.editor} • ${l.scope}: <em>${l.oldInfo}</em> → <strong>${l.newInfo}</strong></div>`).join('')}</div></details>` : ''}
+        </div>
+
+        <!-- BỘ LỌC & THAO TÁC ĐỒNG LOẠT (RIÊNG LẺ / NHÓM / TẤT CẢ) -->
+        <div class="flat-card p-4 space-y-3">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-2">
+              <div><label class="mb-1 block text-xs font-semibold">Tháng</label><input type="date" value="${TC_REF}" onchange="TC_REF=this.value; renderTaiChinh()" class="rounded-lg border px-3 py-1.5 text-sm" /></div>
+              <div><label class="mb-1 block text-xs font-semibold">Đơn giá chung</label><input type="number" step="1000" value="${STATE.donGia}" onchange="pushUndoSnapshot('Đổi đơn giá'); STATE.donGia=Number(this.value)||0; saveState(); renderTaiChinh()" class="w-28 rounded-lg border px-3 py-1.5 text-sm font-bold text-brand-700" /></div>
+              ${isAdmin ? `<div><label class="mb-1 block text-xs font-semibold">Phạm vi</label><select onchange="TC_SCOPE=this.value; TC_SELECTED.clear(); renderTaiChinh()" class="rounded-lg border px-3 py-1.5 text-sm"><option value="class" ${TC_SCOPE === 'class' ? 'selected' : ''}>Lớp</option><option value="grade" ${TC_SCOPE === 'grade' ? 'selected' : ''}>Khối</option><option value="school" ${TC_SCOPE === 'school' ? 'selected' : ''}>Toàn trường</option></select></div>` : ''}
+              ${TC_SCOPE === 'class' ? `<div><label class="mb-1 block text-xs font-semibold">Lớp</label><select onchange="TC_CLASS=this.value; TC_SELECTED.clear(); renderTaiChinh()" ${!isAdmin ? 'disabled' : ''} class="rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:bg-slate-100">${ALL_CLASSES.map(c => `<option value="${c}" ${c === TC_CLASS ? 'selected' : ''}>Lớp ${c}</option>`).join('')}</select></div>` : ''}
+            </div>
+            <div class="text-right"><p class="text-xs text-slate-500">Tổng phải nộp</p><p class="text-lg font-extrabold text-brand-700">${formatCurrency(totalDueAll)}</p></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <button onclick="TC_SELECTED.clear(); renderTaiChinh()" class="rounded border px-2.5 py-1 font-semibold">Bỏ chọn</button>
+              <button onclick="selectDebtGroup()" class="rounded border border-gold-300 bg-gold-50 px-2.5 py-1 font-semibold text-gold-700">Chọn nhóm còn nợ</button>
+              <button onclick="selectAllFinance(true)" class="rounded border border-slate-300 bg-slate-50 px-2.5 py-1 font-semibold">Chọn tất cả (${rows.length})</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportBatchQR()" class="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white">Xuất QR đồng loạt (${selectedRows.length || rows.length})</button>
+              <button onclick="exportBatchNotifyCSV()" class="rounded-lg bg-sky-700 px-3.5 py-1.5 text-xs font-bold text-white">Xuất DS gửi SMS/Zalo (${selectedRows.length || rows.length})</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BẢNG TỔNG HỢP THU TIỀN -->
+        <div class="flat-card overflow-x-auto">
+          <table class="w-full min-w-[820px] text-left text-sm">
+            <thead class="border-b bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <tr>
+                <th class="p-3 text-center"><input type="checkbox" onchange="selectAllFinance(this.checked)" /></th>
+                <th class="p-3">Họ tên</th>
+                <th class="p-3 text-center">Lớp</th>
+                <th class="p-3 text-center">Số bữa</th>
+                <th class="p-3 text-center">Mức ăn</th>
+                <th class="p-3 text-right">Cộng dồn / Đối trừ</th>
+                <th class="p-3 text-right">Thực nộp</th>
+                <th class="p-3 text-center">QR &amp; Gửi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y">
+              ${rows.map(r => {
+                const s = r.student;
+                const checked = TC_SELECTED.has(s.id);
+                return `<tr>
+                  <td class="p-2.5 text-center"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleFinanceSelect('${s.id}', this.checked)" /></td>
+                  <td class="p-2.5 font-medium">${s.ten}</td>
+                  <td class="p-2.5 text-center font-bold text-brand-700">${s.lop}</td>
+                  <td class="p-2.5 text-center font-semibold">${r.meals}</td>
+                  <td class="p-2.5 text-center"><input type="number" step="1000" value="${s.customPrice || ''}" placeholder="${STATE.donGia}" onchange="pushUndoSnapshot('Mức ăn HS'); s.customPrice=Number(this.value)||0; saveState(); renderTaiChinh()" class="w-24 rounded border px-2 py-1 text-center text-xs" /></td>
+                  <td class="p-2.5 text-right"><input type="number" step="1000" value="${s.carryOver || 0}" onchange="pushUndoSnapshot('Cộng dồn/Đối trừ'); s.carryOver=Number(this.value)||0; saveState(); renderTaiChinh()" class="w-28 rounded border px-2 py-1 text-right text-xs" /></td>
+                  <td class="p-2.5 text-right font-bold text-emerald-700">${formatCurrency(r.totalDue)}</td>
+                  <td class="p-2.5 text-center space-x-1">
+                    <button onclick="openQRModal('${s.id}', ${r.meals}, ${r.totalDue})" class="rounded bg-brand-700 px-2.5 py-1 text-xs font-semibold text-white">QR</button>
+                    ${phoneActionHTML(s.sdt, s.ten, `Phải nộp ${formatCurrency(r.totalDue)} (${r.meals} bữa)`, TC_REF)}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function toggleFinanceSelect(id, checked) { if (checked) TC_SELECTED.add(id); else TC_SELECTED.delete(id); renderTaiChinh(); }
+    function selectAllFinance(checked) {
+      TC_SELECTED.clear();
+      if (checked) computeFinanceRows().forEach(r => TC_SELECTED.add(r.student.id));
+      renderTaiChinh();
+    }
+    function selectDebtGroup() {
+      TC_SELECTED.clear();
+      computeFinanceRows().filter(r => r.totalDue > 0).forEach(r => TC_SELECTED.add(r.student.id));
+      renderTaiChinh();
+    }
+
+    function openQRModal(studentId, meals, amount) {
+      const s = STATE.students.find(x => x.id === studentId);
+      if (!s) return;
+      const cfg = getActiveBankConfig();
+      const url = buildVietQRUrl(s, amount);
+      document.getElementById('qrModalBody').innerHTML = `
+        <div class="rounded-lg bg-slate-50 p-3 text-xs space-y-1 border">
+          <p><strong>Học sinh:</strong> ${s.ten} • Lớp <strong>${s.lop}</strong> • ${s.phong}</p>
+          <p><strong>Số bữa ăn:</strong> ${meals} bữa • <strong>Thực nộp:</strong> <span class="text-brand-700 font-bold">${formatCurrency(amount)}</span></p>
+          <p><strong>TK nhận:</strong> ${cfg.bankName} - ${cfg.accountNo} (${cfg.accountName})</p>
+        </div>
+        <img src="${url}" alt="VietQR" class="mx-auto max-h-64 rounded-lg border" onerror="this.alt='Không tải được ảnh QR (kiểm tra mạng)'" />
+      `;
+      document.getElementById('qrModal').classList.remove('hidden');
+      document.getElementById('qrModal').classList.add('flex');
+    }
+    function closeQRModal() { document.getElementById('qrModal').classList.add('hidden'); document.getElementById('qrModal').classList.remove('flex'); }
+
+    async function exportBatchQR() {
+      const rows = computeFinanceRows();
+      const targets = TC_SELECTED.size ? rows.filter(r => TC_SELECTED.has(r.student.id)) : rows;
+      if (!targets.length) return showToast('Không có học sinh nào để xuất QR!', 'warn');
+
+      let dirHandle = null;
+      if (window.showDirectoryPicker) {
+        try { dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { dirHandle = null; }
+      }
+
+      let ok = 0;
+      for (const r of targets) {
+        const s = r.student;
+        const gradeDirName = `Khoi_${s.lop[0]}`;
+        const classDirName = `Lop_${s.lop}`;
+        const fileName = `QR_${sanitizeFilePart(s.lop)}_${sanitizeFilePart(s.ten)}_${r.totalDue}.png`;
+        const url = buildVietQRUrl(s, r.totalDue);
+
+        try {
+          const resp = await fetch(url);
+          const blob = await resp.blob();
+          if (dirHandle) {
+            const gDir = await dirHandle.getDirectoryHandle(gradeDirName, { create: true });
+            const cDir = await gDir.getDirectoryHandle(classDirName, { create: true });
+            const fh = await cDir.getFileHandle(fileName, { create: true });
+            const w = await fh.createWritable();
+            await w.write(blob);
+            await w.close();
+          } else {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${gradeDirName}_${classDirName}_${fileName}`;
+            a.click();
+          }
+          ok++;
+        } catch (e) {
+          // Fallback tải link nếu CORS chặn
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          a.target = '_blank';
+          a.click();
+          ok++;
+        }
+      }
+      showToast(dirHandle ? `Đã lưu ${ok} ảnh QR vào thư mục Khối/Lớp!` : `Đã kích hoạt tải ${ok} ảnh QR!`);
+    }
+
+    function exportBatchNotifyCSV() {
+      const rows = computeFinanceRows();
+      const targets = TC_SELECTED.size ? rows.filter(r => TC_SELECTED.has(r.student.id)) : rows;
+      const csvRows = [['Họ tên', 'Lớp', 'Phòng', 'SĐT PH', 'Số bữa', 'Thực nộp', 'Nội dung SMS/Zalo']];
+      targets.forEach(r => {
+        const msg = `Kinh gui PH em ${r.student.ten} (Lop ${r.student.lop}): So bua ${r.meals}, so tien phai nop ${formatCurrency(r.totalDue)}.`;
+        csvRows.push([r.student.ten, r.student.lop, r.student.phong, r.student.sdt, r.meals, r.totalDue, msg]);
+      });
+      downloadCSV(`thong-bao-sms-zalo-${TC_REF}.csv`, csvRows);
+      showToast(`Đã xuất danh sách gửi SMS/Zalo (${targets.length} HS).`);
+    }
+
+    /*************************************************************************
+     * 10. HS & PHÂN 60 PHÒNG BÁN TRÚ (LUÔN HIỆN LỚP)
+     *************************************************************************/
+    function renderHocSinh() {
+      const isAdmin = CURRENT_USER.role === 'ADMIN';
+      if (!isAdmin) HS_CLASS = CURRENT_USER.scope;
+      const list = STATE.students.filter(s => {
+        if (HS_CLASS !== 'ALL' && s.lop !== HS_CLASS) return false;
+        if (HS_ROOM !== 'ALL' && s.phong !== HS_ROOM) return false;
+        const q = HS_SEARCH.trim().toLowerCase();
+        return !q || s.ten.toLowerCase().includes(q) || s.lop.toLowerCase().includes(q) || s.phong.toLowerCase().includes(q);
+      });
+
+      document.getElementById('view-hocsinh').innerHTML = `
+        <div class="flat-card p-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-2">
+            <select onchange="HS_CLASS=this.value; renderHocSinh()" ${!isAdmin ? 'disabled' : ''} class="rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:bg-slate-100">
+              ${isAdmin ? '<option value="ALL">Tất cả lớp</option>' : ''}
+              ${ALL_CLASSES.map(c => `<option value="${c}" ${c === HS_CLASS ? 'selected' : ''}>Lớp ${c}</option>`).join('')}
+            </select>
+            <select onchange="HS_ROOM=this.value; renderHocSinh()" class="rounded-lg border px-3 py-1.5 text-sm">
+              <option value="ALL">Tất cả 60 phòng</option>
+              ${ALL_ROOMS.map(r => `<option value="${r}" ${r === HS_ROOM ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+            <input type="text" value="${HS_SEARCH}" oninput="HS_SEARCH=this.value; renderHocSinh()" placeholder="Tìm HS..." class="rounded-lg border px-3 py-1.5 text-sm" />
+          </div>
+          <button onclick="autoDistributeRooms()" class="rounded-lg bg-brand-700 px-3.5 py-1.5 text-xs font-bold text-white">Tự động chia đều 60 phòng</button>
+        </div>
+        <div class="flat-card overflow-x-auto">
+          <table class="w-full min-w-[700px] text-left text-sm">
+            <thead class="border-b bg-slate-50 text-xs font-semibold uppercase text-slate-600"><tr><th class="p-3">Họ tên</th><th class="p-3 text-center">Lớp</th><th class="p-3">SĐT PH</th><th class="p-3">Phòng bán trú</th></tr></thead>
+            <tbody class="divide-y">
+              ${list.map(s => `<tr>
+                <td class="p-2.5 font-medium">${s.ten}</td>
+                <td class="p-2.5 text-center font-bold text-brand-700">${s.lop}</td>
+                <td class="p-2.5 font-mono text-xs">${s.sdt}</td>
+                <td class="p-2.5"><select onchange="pushUndoSnapshot('Đổi phòng'); s.phong=this.value; saveState(); showToast('Đã chuyển ${s.ten} sang ' + this.value)" class="rounded border px-2 py-1 text-xs font-semibold">${ALL_ROOMS.map(r => `<option value="${r}" ${r === s.phong ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function autoDistributeRooms() {
+      pushUndoSnapshot('Chia đều 60 phòng');
+      STATE.students.forEach((s, i) => { s.phong = ALL_ROOMS[i % 60]; });
+      saveState(); renderHocSinh(); showToast('Đã phân bổ đều học sinh vào 60 phòng bán trú.');
+    }
+
+    /*************************************************************************
+     * 11. IN TOÀN TRƯỜNG (WORD / EXCEL THEO MẪU TÙY Ý QUẢN TRỊ)
+     *************************************************************************/
+    function renderQuanTri() {
+      const tpl = STATE.printTemplates[TEMPLATE_TYPE] || defaultPrintTemplate(TEMPLATE_TYPE);
+      document.getElementById('view-quantri').innerHTML = `
+        <div class="flat-card p-4 space-y-3">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div><h2 class="text-base font-bold text-brand-700">In &amp; Xuất toàn trường theo mẫu tùy ý</h2><p class="text-xs text-slate-500">Biến hỗ trợ: {{TRUONG}}, {{NGAY}}, {{TONG_VANG}}, {{TONG_TIEN}}, {{BANG_VANG}}, {{BANG_TAI_CHINH}}</p></div>
+            <div class="flex flex-wrap gap-2">
+              <input type="date" value="${QT_DATE}" onchange="QT_DATE=this.value; renderQuanTri()" class="rounded-lg border px-3 py-1.5 text-sm" />
+              <label class="cursor-pointer rounded-lg border border-brand-700 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">Tải mẫu lên<input type="file" accept=".html,.htm,.txt" class="hidden" onchange="uploadPrintTemplate(event)" /></label>
+              <button onclick="exportTemplateDoc('doc')" class="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-bold text-white">Xuất Word (.doc)</button>
+              <button onclick="exportTemplateDoc('xls')" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white">Xuất Excel (.xls)</button>
+              <button onclick="printGeneric('BÁO CÁO TOÀN TRƯỜNG', 'Ngày ${formatVNDate(QT_DATE)}')" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-white">In PDF</button>
+            </div>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button onclick="TEMPLATE_TYPE='absent'; renderQuanTri()" class="rounded px-3 py-1 font-semibold ${TEMPLATE_TYPE === 'absent' ? 'bg-brand-700 text-white' : 'bg-slate-100'}">Mẫu DS Vắng</button>
+            <button onclick="TEMPLATE_TYPE='finance'; renderQuanTri()" class="rounded px-3 py-1 font-semibold ${TEMPLATE_TYPE === 'finance' ? 'bg-brand-700 text-white' : 'bg-slate-100'}">Mẫu Tài chính</button>
+          </div>
+          <textarea rows="5" oninput="STATE.printTemplates[TEMPLATE_TYPE]=this.value; saveState()" class="w-full rounded-lg border p-2.5 font-mono text-xs">${tpl}</textarea>
+        </div>
+      `;
+    }
+
+    function uploadPrintTemplate(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { STATE.printTemplates[TEMPLATE_TYPE] = r.result; saveState(); renderQuanTri(); showToast('Đã cập nhật mẫu in!'); };
+      r.readAsText(f, 'UTF-8');
+    }
+
+    function buildRenderedTemplateHtml() {
+      const rec = STATE.roomAttendance[QT_DATE] || {};
+      const absRows = [];
+      STATE.students.forEach(s => { if (rec[s.id] && rec[s.id].st !== 'CM') absRows.push(`<tr><td>${s.ten}</td><td>${s.lop}</td><td>${s.phong}</td><td>${statusRoomLabel(rec[s.id].st).text}</td><td>${rec[s.id].note || ''}</td></tr>`); });
+      const bangVang = `<table border="1" cellspacing="0" cellpadding="4"><thead><tr><th>Họ tên</th><th>Lớp</th><th>Phòng</th><th>Loại vắng</th><th>Ghi chú</th></tr></thead><tbody>${absRows.join('')}</tbody></table>`;
+
+      const finRows = computeFinanceRows();
+      const totalMoney = finRows.reduce((a, r) => a + r.totalDue, 0);
+      const bangTC = `<table border="1" cellspacing="0" cellpadding="4"><thead><tr><th>Họ tên</th><th>Lớp</th><th>Số bữa</th><th>Thực nộp</th></tr></thead><tbody>${finRows.map(r => `<tr><td>${r.student.ten}</td><td>${r.student.lop}</td><td>${r.meals}</td><td>${formatCurrency(r.totalDue)}</td></tr>`).join('')}</tbody></table>`;
+
+      return (STATE.printTemplates[TEMPLATE_TYPE] || '')
+        .replace(/\{\{TRUONG\}\}/g, STATE.schoolName)
+        .replace(/\{\{NGAY\}\}/g, formatVNDate(QT_DATE))
+        .replace(/\{\{TONG_VANG\}\}/g, String(absRows.length))
+        .replace(/\{\{TONG_TIEN\}\}/g, formatCurrency(totalMoney))
+        .replace(/\{\{BANG_VANG\}\}/g, bangVang)
+        .replace(/\{\{BANG_TAI_CHINH\}\}/g, bangTC);
+    }
+
+    function exportTemplateDoc(ext) {
+      const html = `<html><head><meta charset="utf-8"></head><body>${buildRenderedTemplateHtml()}</body></html>`;
+      const mime = ext === 'xls' ? 'application/vnd.ms-excel' : 'application/msword';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: mime }));
+      a.download = `mau-${TEMPLATE_TYPE}-${QT_DATE}.${ext}`;
+      a.click();
+    }
+
+    /*************************************************************************
+     * 12. QUẢN TRỊ TÀI KHOẢN, KHÓA & PHÂN QUYỀN THEO NHÓM / RIÊNG LẺ
+     *************************************************************************/
+    function renderTaiKhoan() {
+      const locks = STATE.locks || {};
+      const filtered = STATE.accounts.filter(a => {
+        if (ACC_ROLE !== 'ALL' && a.role !== ACC_ROLE) return false;
+        const q = ACC_SEARCH.trim().toLowerCase();
+        return !q || a.username.toLowerCase().includes(q) || a.name.toLowerCase().includes(q);
+      });
+
+      document.getElementById('view-taikhoan').innerHTML = `
+        <!-- KHÓA / MỞ KHÓA HOẠT ĐỘNG -->
+        <div class="flat-card p-4 space-y-3">
+          <h2 class="text-sm font-bold text-brand-700">Khóa / Mở khóa hoạt động của thành viên</h2>
+          <div class="flex flex-wrap gap-3 text-xs font-semibold">
+            ${[['all', 'Khóa toàn bộ'], ['diemdanh', 'Khóa điểm danh'], ['catan', 'Khóa cắt ăn'], ['gvbt', 'Khóa phòng BT']].map(([k, lbl]) => `
+              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 ${locks[k] ? 'border-red-500 bg-red-50 text-red-700' : 'bg-slate-50'}">
+                <input type="checkbox" ${locks[k] ? 'checked' : ''} onchange="STATE.locks['${k}']=this.checked; saveState(); renderLockBanner(); renderTaiKhoan()" />
+                <span>${lbl}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- CẤP MK ĐỒNG LOẠT & PHÂN QUYỀN NHÓM -->
+        <div class="flat-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="ACC_ROLE=this.value; renderTaiKhoan()" class="rounded-lg border px-3 py-1.5 text-sm">
+                <option value="ALL" ${ACC_ROLE === 'ALL' ? 'selected' : ''}>Tất cả TK</option>
+                <option value="GVCN" ${ACC_ROLE === 'GVCN' ? 'selected' : ''}>GVCN</option>
+                <option value="GVBT" ${ACC_ROLE === 'GVBT' ? 'selected' : ''}>GVBT</option>
+              </select>
+              <input type="text" value="${ACC_SEARCH}" oninput="ACC_SEARCH=this.value; renderTaiKhoan()" placeholder="Tìm tài khoản..." class="rounded-lg border px-3 py-1.5 text-sm" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <input id="bulkPassInput" type="text" value="123456" class="w-28 rounded-lg border px-2.5 py-1.5 font-mono" />
+              <button onclick="applyBulkPassword()" class="rounded-lg bg-slate-800 px-3 py-1.5 font-bold text-white">Cấp MK đồng loạt</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <span class="font-semibold text-slate-600 self-center">Phân quyền theo nhóm:</span>
+            <button onclick="applyRoleGroupPerms('gvcn')" class="rounded border bg-brand-50 px-2.5 py-1 font-semibold text-brand-700">Nhóm GVCN chuẩn</button>
+            <button onclick="applyRoleGroupPerms('gvbt')" class="rounded border bg-sky-50 px-2.5 py-1 font-semibold text-sky-700">Nhóm GVBT chuẩn</button>
+            <button onclick="applyRoleGroupPerms('finance')" class="rounded border bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">Nhóm Tài chính/QR</button>
+            <button onclick="applyRoleGroupPerms('none')" class="rounded border bg-slate-100 px-2.5 py-1 font-semibold">Bỏ hết quyền</button>
+          </div>
+        </div>
+
+        <!-- BẢNG PHÂN QUYỀN RIÊNG LẺ TỪNG LĨNH VỰC -->
+        <div class="flat-card overflow-x-auto">
+          <table class="w-full min-w-[760px] text-left text-xs">
+            <thead class="border-b bg-slate-50 font-semibold uppercase text-slate-600">
+              <tr>
+                <th class="p-2.5">Tài khoản</th>
+                <th class="p-2.5">Mật khẩu</th>
+                ${PERM_KEYS.map(p => `<th class="p-2.5 text-center"><button onclick="toggleColumnPerm('${p.key}')" class="hover:text-brand-700">${p.label}</button></th>`).join('')}
+                <th class="p-2.5 text-center">Reset MK</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y">
+              ${filtered.slice(0, 25).map(a => `<tr>
+                <td class="p-2 font-semibold">${a.username} <span class="text-slate-400">(${a.scope})</span></td>
+                <td class="p-2 font-mono">${a.password}</td>
+                ${PERM_KEYS.map(p => `<td class="p-2 text-center"><input type="checkbox" ${a.role === 'ADMIN' || a.permissions[p.key] ? 'checked' : ''} ${a.role === 'ADMIN' ? 'disabled' : ''} onchange="a=STATE.accounts.find(x=>x.username==='${a.username}'); a.permissions['${p.key}']=this.checked; saveState()" /></td>`).join('')}
+                <td class="p-2 text-center"><button onclick="resetAccountPass('${a.username}')" class="rounded border px-2 py-0.5 font-semibold hover:bg-slate-50">Cấp lại</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function applyBulkPassword() {
+      const pass = document.getElementById('bulkPassInput').value.trim();
+      if (pass.length < 4) return showToast('Mật khẩu tối thiểu 4 ký tự!', 'error');
+      STATE.accounts.forEach(a => { if (a.role !== 'ADMIN' && (ACC_ROLE === 'ALL' || a.role === ACC_ROLE)) a.password = pass; });
+      saveState(); renderTaiKhoan(); showToast(`Đã cấp đồng loạt mật khẩu "${pass}".`);
+    }
+
+    function resetAccountPass(username) {
+      const a = STATE.accounts.find(x => x.username === username);
+      if (!a) return;
+      a.password = '123456';
+      saveState(); renderTaiKhoan(); showToast(`Đã cấp lại MK 123456 cho ${username}.`);
+    }
+
+    function applyRoleGroupPerms(preset) {
+      const map = {
+        gvcn: { diemdanh: true, catan: true, gvbt: false, thongbao: true, thongke: true, taichinh: true, hocsinh: true },
+        gvbt: { diemdanh: false, catan: false, gvbt: true, thongbao: true, thongke: false, taichinh: false, hocsinh: false },
+        finance: { diemdanh: false, catan: false, gvbt: false, thongbao: false, thongke: true, taichinh: true, hocsinh: false },
+        none: { diemdanh: false, catan: false, gvbt: false, thongbao: false, thongke: false, taichinh: false, hocsinh: false }
+      }[preset];
+      STATE.accounts.forEach(a => {
+        if (a.role === 'ADMIN') return;
+        if (ACC_ROLE !== 'ALL' && a.role !== ACC_ROLE) return;
+        a.permissions = { ...map };
+      });
+      saveState(); renderTaiKhoan(); showToast('Đã áp dụng phân quyền theo nhóm!');
+    }
+
+    function toggleColumnPerm(key) {
+      STATE.accounts.forEach(a => {
+        if (a.role === 'ADMIN') return;
+        if (ACC_ROLE !== 'ALL' && a.role !== ACC_ROLE) return;
+        a.permissions[key] = !a.permissions[key];
+      });
+      saveState(); renderTaiKhoan(); showToast(`Đã đảo quyền cột ${key}.`);
+    }
+
+    /*************************************************************************
+     * 13. XUẤT CSV & IN PDF
+     *************************************************************************/
+    function downloadCSV(filename, rows) {
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = filename;
+      a.click();
+    }
+
+    function printGeneric(title, meta) {
+      document.getElementById('printTitle').textContent = title;
+      document.getElementById('printMeta').textContent = meta;
+      document.getElementById('printDateSign').textContent = `Ngày ${formatVNDate(todayISO())}`;
+      window.print();
+    }
+  </script>
+</body>
+</html>
